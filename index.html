@@ -128,6 +128,11 @@ a{color:var(--gold2)}
 @keyframes bloom{from{opacity:0;transform:scale(.85)}}
 .flagcard{box-shadow:var(--shadow),inset 3px 0 0 var(--warn)}
 .map i.mm{background:var(--g2)}.map i.mf{background:var(--warn);animation:ember 6s ease-in-out infinite}.map i.mg{box-shadow:inset 0 0 0 1.5px var(--gold2)}
+.ovg{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 14px}
+.ovc{cursor:pointer;transition:box-shadow .5s ease}.ovc:hover{box-shadow:var(--shadow),inset 0 0 0 1px var(--line2)}
+.mini{width:84px;height:84px;flex:0 0 84px}.mini .mt{fill:none;stroke:var(--track);stroke-width:8}.mini .mo{fill:none;stroke:var(--gold);stroke-width:8;stroke-linecap:round}
+.mini .mi{fill:none;stroke:var(--g2);stroke-width:8;stroke-linecap:round}.mini .mp{font:600 15px Fraunces,Georgia,serif;fill:var(--ink);text-anchor:middle}
+.mini.nog{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line2);font:600 20px Fraunces,Georgia,serif;color:var(--gold2)}.mini.nog small{font:500 10px Inter,sans-serif;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -453,6 +458,42 @@ function t2Rings(name,m,goal,entries){
   </div>`;
 }
 
+// Overview for admin / super admin: every student's Term 2 progress at a glance (alphabetical, no ranking).
+function t2Stats(m,goal,entries){
+  if(!goal||!goal.items||!goal.items.length)return null;
+  const parts=t2Parts(goal.items),W=parts.reduce((x,p)=>x+p.w,0);let done=0;for(const p of parts)done+=t2Done(m.mem,p.s,p.a,p.b)*p.w;
+  const rv=new Uint8Array(NA+1),from=goal.rev_from?dnum(goal.rev_from):0;
+  for(const e of entries)if(e.status==="verified"&&e.kind==="revision"&&dnum(e.date)>=from)for(let i=gid(e.surah,e.from);i<=gid(e.surah,e.to);i++)rv[i]=1;
+  let RT=0,rd=0;for(const g of goal.revision||[])for(const it of g.items)for(let q=it.f;q<=it.t;q++){const w=ayW(it.surah,q);RT+=w;if(rv[gid(it.surah,q)])rd+=w}
+  const next=parts.find(p=>t2Done(m.mem,p.s,p.a,p.b)<.999);
+  return {pct:W?Math.round(done/W*100):0,rpct:RT?Math.round(rd/RT*100):null,pagesLeft:Math.max(0,W-done),next}}
+function miniRing(p,r){const C=(R)=>2*Math.PI*R,a=C(34),b=C(24);
+  return `<svg viewBox="-44 -44 88 88" class="mini"><circle r="34" class="mt"/>${p>0?`<circle r="34" class="mo" stroke-dasharray="${(a*p/100).toFixed(1)} ${a.toFixed(1)}" transform="rotate(-90)"/>`:""}
+    <circle r="24" class="mt"/>${r>0?`<circle r="24" class="mi" stroke-dasharray="${(b*r/100).toFixed(1)} ${b.toFixed(1)}" transform="rotate(-90)"/>`:""}<text y="5" class="mp">${p}%</text></svg>`}
+function overviewBody(d){
+  const T=today(),act=d.boys.filter(b=>b.active).sort((a,b)=>a.name.localeCompare(b.name));
+  let sp=0,sr=0,nr=0,ng=0,pend=0,flags=0,idle=0;
+  const cards=act.map(b=>{const m=model(b.entries),st=t2Stats(m,b.goal,b.entries);
+    const ver=b.entries.filter(e=>e.status==="verified"&&e.kind!=="prior");const lastNew=[...ver].reverse().find(e=>e.kind==="new");
+    const lastD=ver.map(e=>dnum(e.date)).sort((x,y)=>x-y).pop(),days=lastD!=null?T-lastD:null;
+    const p=b.entries.filter(e=>e.status==="pending").length,f=(b.flags||[]).length;pend+=p;flags+=f;if(days==null||days>7)idle++;
+    if(st){sp+=st.pct;ng++;if(st.rpct!=null){sr+=st.rpct;nr++}}
+    const att=[];if(days==null)att.push("No sessions yet");else if(days>7)att.push(`Nothing for ${days} days`);if(f)att.push(`${f} revision needed`);if(p)att.push(`${p} to verify`);
+    return `<div class="card ovc" data-b="${b.id}">
+      <div class="row" style="align-items:center;gap:14px">${st?miniRing(st.pct,st.rpct):`<div class="mini nog">${fmt(m.full/20)}<small>juz</small></div>`}
+      <div style="flex:1 1 auto;min-width:0"><b style="font-size:16px">${esc(b.name)}</b>
+        <div class="mute">${st?`${st.pct}% of Term 2 target${st.rpct!=null?` · ${st.rpct}% revised`:""}`:"No Term 2 goal set"}</div>
+        ${st&&st.next?`<div style="font-size:13px;margin-top:2px">Next: ${esc(EN[st.next.s-1])} ${st.next.a}–${st.next.b} <span class="mute">· ${fmt(st.pagesLeft)} pages to go</span></div>`:st?`<div style="font-size:13px;color:var(--g);margin-top:2px">Term 2 target complete</div>`:""}
+        <div class="mute" style="font-size:12px;margin-top:2px">${lastNew?`Last new: ${esc(EN[lastNew.surah-1])} ${lastNew.from}–${lastNew.to}`:"No new lesson yet"}${days!=null?` · last session ${days===0?"today":days===1?"yesterday":days+" days ago"}`:""}</div>
+        <div class="mute" style="font-size:12px">${b.teachers&&b.teachers.length?b.teachers.map(t=>esc(t.name)).join(", "):"No teacher assigned"}</div>
+      </div><span class="mute" style="flex:0 0 auto">›</span></div>
+      ${att.length?`<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${att.map(a=>`<span class="pill">${a}</span>`).join("")}</div>`:""}</div>`}).join("");
+  const box=(v,l)=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  return `<div class="card"><h3>Overview · ${act.length} active student${act.length===1?"":"s"}</h3>
+    <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">${box(ng?Math.round(sp/ng)+"%":"–","average of Term 2 target")}${box(nr?Math.round(sr/nr)+"%":"–","average revised")}${box(pend,"entries to verify")}${box(flags,"revision items open")}${box(idle,"no session in 7+ days")}</div>
+    <div class="legend" style="margin-top:12px"><span><i style="background:var(--gold)"></i>Outer ring: Term 2 target</span><span><i style="background:var(--g2)"></i>Inner ring: revision of Term 1</span></div>
+    <p class="mute" style="margin:6px 0 0;font-size:12px">Listed alphabetically. Tap a student to open his page.</p></div>
+    <div class="ovg">${cards||`<div class="card mute">No active students.</div>`}</div>`}
 const ADM=d=>d&&(d.role==="admin"||d.role==="super");
 const MODE={online:"Online",inperson:"In person",both:"Online & in person"};
 const modePill=m=>`<span class="pill ${m==="online"?"":"v"}" style="margin-left:6px">${MODE[m]||"In person"}</span>`;
@@ -580,9 +621,11 @@ async function teacherLogin(){
 let TAB="verify";
 async function teacherView(pin,d){
   try{d=d||await rpc("teacher_get",{p_pin:pin})}catch(e){S.del("tch");return teacherLogin()}
+  if(!window.__tabset){window.__tabset=1;if(ADM(d))TAB="overview"}
   const pend=[];for(const b of d.boys)for(const e of b.entries)if(e.status==="pending")pend.push({...e,boy:b});
   pend.sort((a,b)=>a.date<b.date?-1:1);
-  const tabs=`<div class="tabs"><button data-t="verify" class="${TAB==="verify"?"on":""}">To verify (${pend.length})</button><button data-t="scan" class="${TAB==="scan"?"on":""}">Scan notes</button><button data-t="boys" class="${TAB==="boys"?"on":""}">Students (${d.boys.filter(b=>b.active).length})</button>${ADM(d)?`<button data-t="teachers" class="${TAB==="teachers"?"on":""}">Teachers (${(d.teachers||[]).filter(t=>t.active).length})</button>`:""}<button data-t="class" class="${TAB==="class"?"on":""}">Settings</button></div>`;
+  if(TAB==="overview"&&!ADM(d))TAB="verify";
+  const tabs=`<div class="tabs">${ADM(d)?`<button data-t="overview" class="${TAB==="overview"?"on":""}">Overview</button>`:""}<button data-t="verify" class="${TAB==="verify"?"on":""}">To verify (${pend.length})</button><button data-t="scan" class="${TAB==="scan"?"on":""}">Scan notes</button><button data-t="boys" class="${TAB==="boys"?"on":""}">Students (${d.boys.filter(b=>b.active).length})</button>${ADM(d)?`<button data-t="teachers" class="${TAB==="teachers"?"on":""}">Teachers (${(d.teachers||[]).filter(t=>t.active).length})</button>`:""}<button data-t="class" class="${TAB==="class"?"on":""}">Settings</button></div>`;
   if(TAB==="teachers"&&!ADM(d))TAB="verify";
   let body="";
   if(TAB==="verify")body=pend.length?`${pend.length>1?`<button id="va" style="width:100%;margin-bottom:12px">Verify all ${pend.length} as entered</button>`:""}<div class="card list">${pend.map(e=>`<div class="it" style="flex-wrap:wrap"><div style="flex:1 1 200px"><b>${esc(e.boy.name)}</b> · ${e.kind==="new"?"New":e.kind==="prior"?"Already memorised":"Revision"}${e.by?` <span class="mute">· ${esc(e.by)}</span>`:""}<br>${esc(sname(e.surah))} ${e.from}–${e.to} <span class="mute">· ${e.date}</span></div>
@@ -594,6 +637,7 @@ async function teacherView(pin,d){
       return `<div class="it" style="cursor:pointer" data-b="${b.id}"><div><b>${esc(b.name)}</b>${b.active?"":" <span class='pill'>inactive</span>"}<br><span class="mute">${ADM(d)?`${b.teachers.length?b.teachers.map(t=>`${esc(t.name)} (${MODE[t.mode]||"In person"})`).join(", "):"No teacher"} · `:""}${(()=>{const g=goalProgress(b.goal,m.mem);return g?`Goal ${esc(b.goal.label)}: ${g.pct}% · `:"No goal · "})()}${fmt(m.full/20)} juz · this week ${fmt(m.cur.nw)} new pg · ${(b.flags||[]).length} revision needed · ${lastD?`last ${m.T-lastD}d ago`:"no sessions yet"}</span></div><span class="mute">›</span></div>`}).join("")+`</div>`;
   }
   if(TAB==="scan")body=`<div id="scanbox"></div>`;
+  if(TAB==="overview")body=overviewBody(d);
   if(TAB==="teachers")body=`<div class="card"><h2>Add a teacher</h2><div class="row"><input id="nt" placeholder="Teacher's name"><button id="at" style="flex:0 0 auto">Add</button></div><div id="tcode"></div></div>
     ${(d.teachers||[]).map(t=>`<div class="card"><details><summary style="cursor:pointer"><b style="font-size:16px">${esc(t.name)}</b>${t.active?"":" <span class='pill'>inactive</span>"}<br>${modePill(t.mode)}<br><span class="mute">Code ${t.code} · ${t.boys.length} student${t.boys.length===1?"":"s"} (tap to manage)</span></summary>
       <label>Teaches</label><select data-tmode="${t.id}"><option value="inperson" ${t.mode==="inperson"?"selected":""}>In person</option><option value="online" ${t.mode==="online"?"selected":""}>Online</option><option value="both" ${t.mode==="both"?"selected":""}>Online & in person</option></select>

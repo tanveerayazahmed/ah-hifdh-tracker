@@ -113,6 +113,17 @@ a{color:var(--gold2)}
 .ros .hit{fill:transparent;cursor:pointer}.ros .hit:hover{fill:rgba(230,212,171,.12)}
 .ros .cbig{font:600 34px Fraunces,Georgia,serif;fill:#efe2c2;text-anchor:middle}
 .ros .csub{font:500 8px Inter,sans-serif;fill:var(--mute);text-anchor:middle;letter-spacing:1.5px;text-transform:uppercase}
+.t2{display:block;width:100%;max-width:400px;margin:6px auto 0;overflow:visible}
+.t2 .t2t{fill:var(--track);stroke:var(--bg);stroke-width:.8}
+.t2 .t2m{fill:var(--gold)}.t2 .t2r{fill:var(--g2)}
+.t2 .t2b{stroke:var(--gold2);stroke-width:1.6}
+.t2 .t2n{font:600 7px Inter,sans-serif;fill:var(--mute);text-anchor:middle;dominant-baseline:central;pointer-events:none}.t2 .t2n.on{fill:#2a2010}
+.t2 .t2k{font:700 8px Inter,sans-serif;fill:var(--gold2);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.t2 .t2s{font:600 9px Inter,sans-serif;fill:var(--ink)}.t2 .t2s textPath{text-anchor:middle}
+.t2 .t2st{fill:var(--gold2)}
+.t2 .cbig{font:600 34px Fraunces,Georgia,serif;fill:#efe2c2;text-anchor:middle}
+.t2 .csub{font:500 8px Inter,sans-serif;fill:var(--mute);text-anchor:middle;letter-spacing:1.5px;text-transform:uppercase}
+.t2 .csub2{font:500 9px Inter,sans-serif;fill:var(--g);text-anchor:middle}
 .ros .csub2{font:500 9px Inter,sans-serif;fill:var(--gold);text-anchor:middle}
 @keyframes bloom{from{opacity:0;transform:scale(.85)}}
 .flagcard{box-shadow:var(--shadow),inset 3px 0 0 var(--warn)}
@@ -291,10 +302,10 @@ function dashboard(name,entries,goal,flags,teacher){
   ${banner()}
   ${goalCard(goal,m.mem,name)}
   ${teacher?"":flagsCard(flags,false)}
-  <div class="card"><h3>${esc(name)}'s Hifdh at a glance</h3>
+  ${goal&&goal.items&&goal.items.length?t2Rings(name,m,goal,entries):`<div class="card"><h3>${esc(name)}'s Hifdh at a glance</h3>
     <div class="tabs" style="max-width:320px;margin:0 auto 12px"><button data-viz="ros" class="${VIZ.get()==="ros"?"on":""}">Rosette</button><button data-viz="map" class="${VIZ.get()==="map"?"on":""}">Mushaf pages</button></div>
     <div id="vizbox">${VIZ.get()==="map"?mushafMap(m,flags,goal):vizRos(m,flags,goal)}</div>
-    ${m.juzDone.length?`<div class="ms" style="justify-content:center;margin-top:10px">${m.juzDone.map(j=>`<span>Juz ${j} complete</span>`).join("")}</div>`:""}</div>
+    ${m.juzDone.length?`<div class="ms" style="justify-content:center;margin-top:10px">${m.juzDone.map(j=>`<span>Juz ${j} complete</span>`).join("")}</div>`:""}</div>`}
   ${m.nudges.length?`<div class="card"><h3>So close</h3>${m.nudges.slice(0,3).map(n=>`<div class="nudge"><div class="n">${n.n}</div><div>${n.t}</div></div>`).join("")}</div>`:""}
   <div class="card"><h3>This week vs last week</h3>
     <div class="stats">
@@ -378,8 +389,8 @@ function bindForm(id,onSave){
 }
 function goalProgress(goal,mem){
   if(!goal||!goal.items||!goal.items.length)return null;
-  const bys={};for(const it of goal.items){const o=bys[it.surah]||(bys[it.surah]={s:it.surah,set:new Set()});for(let a=it.f;a<=it.t;a++)o.set.add(a)}
-  let tot=0,have=0;const rows=Object.values(bys).sort((a,b)=>a.s-b.s).map(o=>{let h=0;for(const a of o.set)if(mem[gid(o.s,a)])h++;tot+=o.set.size;have+=h;
+  const bys=new Map();for(const it of goal.items){if(!bys.has(it.surah))bys.set(it.surah,{s:it.surah,set:new Set()});const o=bys.get(it.surah);for(let a=it.f;a<=it.t;a++)o.set.add(a)}
+  let tot=0,have=0;const rows=[...bys.values()].map(o=>{let h=0;for(const a of o.set)if(mem[gid(o.s,a)])h++;tot+=o.set.size;have+=h;
     const arr=[...o.set].sort((x,y)=>x-y);return {s:o.s,n:o.set.size,h,whole:o.set.size===Q.sc[o.s-1],from:arr[0],to:arr[arr.length-1]}});
   const done=rows.filter(r=>r.h===r.n).length;
   return {rows,tot,have,done,pct:tot?Math.round(have/tot*100):0,next:rows.find(r=>r.h<r.n)};
@@ -392,6 +403,54 @@ function goalCard(goal,mem,name){
   <p style="margin:8px 0 0"><b>${g.done} of ${g.rows.length} surah${g.rows.length===1?"":"s"} done</b> <span class="mute">· ${g.pct}% of the goal</span></p>
   ${g.next?`<p style="margin:6px 0 0;color:var(--g);font-weight:600">Next: ${esc(EN[g.next.s-1])}${g.next.whole?"":` ${g.next.from}–${g.next.to}`} (${g.next.n-g.next.h} ayat left)</p>`:`<p style="margin:6px 0 0;color:var(--g);font-weight:600">Goal complete, Alhamdulillah.</p>`}
   <details style="margin-top:10px"><summary class="mute" style="cursor:pointer">Surahs in this goal</summary><div class="list" style="margin-top:6px">${g.rows.map(r=>`<div class="it"><div>${esc(sname(r.s))}${r.whole?"":` <span class="mute">(ayat ${r.from}–${r.to})</span>`}<br><span class="mute">${r.h} of ${r.n} ayat</span></div><span class="pill ${r.h===r.n?"v":""}">${r.h===r.n?"done":Math.round(r.h/r.n*100)+"%"}</span></div>`).join("")}</div></details></div>`;
+}
+
+// Term 2 rings (same as the printed class chart): outer = this term's portion in ~half-page parts,
+// inner = revision of the Term 1 portion, counted from revision entries since goal.rev_from.
+const ayW=(s,a)=>1/pageAyat(pageOf(gid(s,a)));
+function t2Parts(items){const parts=[];
+  for(const it of items){const ws=[];let tot=0;for(let a=it.f;a<=it.t;a++){const w=ayW(it.surah,a);ws.push(w);tot+=w}
+    const k=Math.max(1,Math.round(tot*2));let st=it.f,acc=0,cw=0,i=1;
+    ws.forEach((w,j)=>{const a=it.f+j;acc+=w;cw+=w;if(i<k&&acc>=tot*i/k-w/2){parts.push({s:it.surah,a:st,b:a,w:cw});st=a+1;cw=0;i++}});
+    if(st<=it.t)parts.push({s:it.surah,a:st,b:it.t,w:cw})}
+  return parts}
+function t2Done(mask,s,a,b){let h=0,t=0;for(let x=a;x<=b;x++){const w=ayW(s,x);t+=w;if(mask[gid(s,x)])h+=w}return t?h/t:0}
+function t2Rings(name,m,goal,entries){
+  const items=goal.items,parts=t2Parts(items),W=parts.reduce((x,p)=>x+p.w,0);
+  const rv=new Uint8Array(NA+1),from=goal.rev_from?dnum(goal.rev_from):0;
+  for(const e of entries)if(e.status==="verified"&&e.kind==="revision"&&dnum(e.date)>=from)for(let i=gid(e.surah,e.from);i<=gid(e.surah,e.to);i++)rv[i]=1;
+  const RO0=112,RO1=138,RI0=76,RI1=104,f2=n=>(+n).toFixed(2);
+  const P=(a,r)=>{const t=a*2*Math.PI;return [r*Math.sin(t),-r*Math.cos(t)]};
+  const arc=(r,a0,a1,rev)=>{const [x0,y0]=P(rev?a1:a0,r),[x1,y1]=P(rev?a0:a1,r);return `M${f2(x0)} ${f2(y0)}A${r} ${r} 0 ${a1-a0>.5?1:0} ${rev?0:1} ${f2(x1)} ${f2(y1)}`};
+  let o="",a=0,done=0,labels="",defs="";const starts=[];
+  for(const p of parts){const a1=a+p.w/W,fr=t2Done(m.mem,p.s,p.a,p.b);done+=fr*p.w;
+    o+=`<path class="t2t" d="${sector(a,a1,RO0,RO1)}"><title>${esc(EN[p.s-1])} ${p.a}–${p.b}${fr>=.999?" · done":fr>0?` · ${Math.round(fr*100)}%`:""}</title></path>`;
+    if(fr>0)o+=`<path class="t2m" d="${sector(a,a+(a1-a)*Math.min(fr,1),RO0,RO1)}" pointer-events="none"></path>`;
+    const md=(a+a1)/2,[tx,ty]=P(md,(RO0+RO1)/2),deg=md*360,rot=deg>180?deg+90:deg-90;
+    o+=`<text class="t2n${fr>=.999?" on":""}" x="${f2(tx)}" y="${f2(ty)}" transform="rotate(${f2(rot)} ${f2(tx)} ${f2(ty)})">${p.b}</text>`;
+    if(!starts.length||starts[starts.length-1].s!==p.s)starts.push({s:p.s,a0:a,a1});else starts[starts.length-1].a1=a1;a=a1}
+  starts.forEach((g,i)=>{const [x0,y0]=P(g.a0,RO0-3),[x1,y1]=P(g.a0,RO1+4);o+=`<line class="t2b" x1="${f2(x0)}" y1="${f2(y0)}" x2="${f2(x1)}" y2="${f2(y1)}"></line>`;
+    const md=(g.a0+g.a1)/2,h=Math.max((g.a1-g.a0)/2,.1),bot=md>.25&&md<.75,it=items.find(x=>x.surah===g.s),part=it&&(it.f>1||it.t<Q.sc[g.s-1]);
+    defs+=`<path id="t2l${i}" d="${arc(bot?154:146,md-h,md+h,bot)}" fill="none"></path>`;
+    labels+=`<text class="t2s"><textPath href="#t2l${i}" startOffset="50%">${esc(EN[g.s-1])}${part?` ${it.f}–${it.t}`:""}</textPath></text>`});
+  const rg=goal.revision||[],RW=rg.map(g=>g.items.reduce((x,it)=>{let t=0;for(let q=it.f;q<=it.t;q++)t+=ayW(it.surah,q);return x+t},0)),RT=RW.reduce((x,y)=>x+y,0);
+  let ri="",b=0,rdone=0;
+  rg.forEach((g,i)=>{const b1=b+RW[i]/RT;let h=0;for(const it of g.items)h+=t2Done(rv,it.surah,it.f,it.t)*(()=>{let t=0;for(let q=it.f;q<=it.t;q++)t+=ayW(it.surah,q);return t})();
+    const fr=RW[i]?h/RW[i]:0;rdone+=h;
+    ri+=`<path class="t2t" d="${sector(b,b1,RI0,RI1)}"><title>${esc(g.label)}${fr>=.999?" · revised":fr>0?` · ${Math.round(fr*100)}%`:""}</title></path>`;
+    if(fr>0)ri+=`<path class="t2r" d="${sector(b,b+(b1-b)*Math.min(fr,1),RI0,RI1)}" pointer-events="none"></path>`;
+    const [nx,ny]=P((b+b1)/2,(RI0+RI1)/2);ri+=`<text class="t2k" x="${f2(nx)}" y="${f2(ny)}">${i+1}</text>`;b=b1});
+  const pct=W?Math.round(done/W*100):0,rpct=RT?Math.round(rdone/RT*100):0,[sx,sy]=P(0,RI1+4);
+  const bonus=(goal.bonus||[]).map(it=>{const fr=t2Done(m.mem,it.surah,it.f,it.t);const whole=it.f===1&&it.t===Q.sc[it.surah-1];
+    return `<span class="pill ${fr>=.999?"v":""}">${esc(EN[it.surah-1])}${whole?"":` ${it.f}–${it.t}`}${fr>=.999?" ✓":fr>0?` ${Math.round(fr*100)}%`:""}</span>`}).join(" ");
+  return `<div class="card"><h3>${esc(name)}'s Term 2</h3>
+    <svg class="t2" viewBox="-172 -172 344 344" role="img" aria-label="Term 2: ${pct}% of the target memorised, ${rpct}% of revision done"><defs>${defs}</defs>
+      ${o}${ri}${labels}<rect x="${f2(sx-4)}" y="${f2(sy-4)}" width="8" height="8" transform="rotate(45 ${f2(sx)} ${f2(sy)})" class="t2st"></rect>
+      <text class="cbig" x="0" y="6">${pct}%</text><text class="csub" x="0" y="24">of Term 2 target</text><text class="csub2" x="0" y="40">${rpct}% revised</text></svg>
+    <div class="legend" style="justify-content:center"><span><i style="background:var(--gold)"></i>Outer: Term 2 portion (number = last ayah of each part)</span><span><i style="background:var(--g2)"></i>Inner: revision of Term 1 this term</span></div>
+    ${rg.length?`<p class="mute" style="margin:8px 0 0;font-size:12px;text-align:center">${rg.map((g,i)=>`<span style="white-space:nowrap"><b>${i+1}</b> ${esc(g.label)}</span>`).join(" · ")}</p>`:""}
+    ${bonus?`<p style="margin:10px 0 0;font-size:13px;text-align:center"><span class="mute">Bonus beyond the target:</span> ${bonus}</p>`:""}
+  </div>`;
 }
 
 const ADM=d=>d&&(d.role==="admin"||d.role==="super");

@@ -130,6 +130,16 @@ a{color:var(--gold2)}
 .map i.mm{background:var(--g2)}.map i.mf{background:var(--warn);animation:ember 6s ease-in-out infinite}.map i.mg{box-shadow:inset 0 0 0 1.5px var(--gold2)}
 .ovg{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 14px}
 .ovc{cursor:pointer;transition:box-shadow .5s ease}.ovc:hover{box-shadow:var(--shadow),inset 0 0 0 1px var(--line2)}
+/* Laptop / desktop: all students on one screen, 4 per row */
+@media (min-width:1200px){
+  .wrap:has(.ovg){max-width:1560px}
+  .ovg{grid-template-columns:repeat(4,minmax(0,1fr));gap:0 12px}
+  .ovg .ovc{padding:13px 14px;margin-bottom:12px}
+  .ovg .ovc .mini{width:66px;height:66px;flex:0 0 66px}
+  .ovg .ovc b{font-size:15px!important;line-height:1.25}
+  .ovg .ovc .row{gap:12px!important}
+  .ovg .ovc .pill{font-size:11px}
+}
 .mini{width:84px;height:84px;flex:0 0 84px}.mini .mt{fill:none;stroke:var(--track);stroke-width:8}.mini .mo{fill:none;stroke:var(--gold);stroke-width:8;stroke-linecap:round}
 .mini .mi{fill:none;stroke:var(--g2);stroke-width:8;stroke-linecap:round}.mini .mp{font:600 15px Fraunces,Georgia,serif;fill:var(--ink);text-anchor:middle}
 .mini.nog{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line2);font:600 20px Fraunces,Georgia,serif;color:var(--gold2)}.mini.nog small{font:500 10px Inter,sans-serif;color:var(--mute)}
